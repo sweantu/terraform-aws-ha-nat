@@ -7,6 +7,28 @@ locals {
 }
 
 # Security groups
+resource "aws_security_group" "alb_sg" {
+  name        = "tf-alb-sg"
+  description = "Allow HTTP from the internet"
+  vpc_id      = module.vpc.vpc_id
+
+  ingress {
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = { Name = "tf-alb-sg" }
+}
+
 resource "aws_security_group" "nat_sg" {
   name        = "tf-nat-sg"
   description = "Allow outbound traffic to the internet"
@@ -46,6 +68,13 @@ resource "aws_security_group" "private_sg" {
     to_port         = 22
     protocol        = "tcp"
     security_groups = [aws_security_group.nat_sg.id]
+  }
+
+  ingress {
+    from_port       = 80
+    to_port         = 80
+    protocol        = "tcp"
+    security_groups = [aws_security_group.alb_sg.id]
   }
 
   egress {
@@ -94,4 +123,14 @@ module "compute" {
   private_subnet_ids = module.vpc.private_subnet_ids
   vpc_id             = module.vpc.vpc_id
   private_sg_id      = aws_security_group.private_sg.id
+}
+
+# ALB module: internet-facing ALB in public subnets
+module "alb" {
+  source = "./modules/alb"
+
+  vpc_id              = module.vpc.vpc_id
+  public_subnet_ids   = module.vpc.public_subnet_ids
+  target_instance_ids = module.compute.instance_ids
+  alb_sg_id           = aws_security_group.alb_sg.id
 }

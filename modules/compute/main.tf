@@ -16,6 +16,7 @@ resource "aws_instance" "app" {
   instance_type          = var.instance_type
   subnet_id              = each.value
   vpc_security_group_ids = [var.private_sg_id]
+  iam_instance_profile = "EC2SSMRole"
 
   root_block_device {
     volume_size = var.root_volume_size
@@ -35,6 +36,12 @@ resource "aws_instance" "app" {
               # Start SSM Agent
               systemctl enable snap.amazon-ssm-agent.amazon-ssm-agent.service
               systemctl start snap.amazon-ssm-agent.amazon-ssm-agent.service
+
+              apt-get update -y
+              apt-get install -y apache2
+              echo "Hello from private subnet ${each.value}" > /var/www/html/index.html
+              systemctl enable apache2
+              systemctl start apache2
               EOF
 
   tags = {
